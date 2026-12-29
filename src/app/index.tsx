@@ -1,98 +1,356 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from "expo-image-picker";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { AdBanner } from "@/components/ad-banner";
+import { ActionButton, OptionRow } from "@/components/simple-controls";
+import { ThemedText } from "@/components/themed-text";
+import { ThemedView } from "@/components/themed-view";
+import { BottomTabInset, MaxContentWidth, Spacing } from "@/constants/theme";
+import { showInterstitial } from "@/lib/admob";
+import {
+  removeBackground,
+  saveToLibrary,
+  shareImage,
+} from "@/lib/background-removal";
+import type { RemovalModel } from "@/lib/types";
+import { ImageBackground } from "expo-image";
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+type Phase = "empty" | "ready" | "working" | "done";
+
+const CHECKER = Array.from({ length: 96 }, (_, i) => i);
+
+const MODEL_OPTIONS: { label: string; value: RemovalModel }[] = [
+  { label: "Cepat (~40 MB)", value: "isnet_quint8" },
+  { label: "Detail (~80 MB)", value: "isnet_fp16" },
+];
+
+function Checkerboard() {
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <View style={styles.checker}>
+      {CHECKER.map((i) => (
+        <View
+          key={i}
+          style={[
+            styles.checkerCell,
+            {
+              backgroundColor:
+                (Math.floor(i / 12) + i) % 2 ? "#00000018" : "#00000006",
+            },
+          ]}
+        />
+      ))}
+    </View>
   );
 }
 
-export default function HomeScreen() {
+export default function RemoveBgScreen() {
+  const [source, setSource] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>("empty");
+  const [model, setModel] = useState<RemovalModel>("isnet_quint8");
+  const [status, setStatus] = useState<string>("Memproses…");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [peekOriginal, setPeekOriginal] = useState(false);
+
+  async function pick(fromCamera: boolean) {
+    setNotice(null);
+    try {
+      if (fromCamera) {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) return setNotice("Izin kamera dibutuhkan.");
+      } else if (Platform.OS !== "web") {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) return setNotice("Izin galeri dibutuhkan.");
+      }
+
+      const picked = fromCamera
+        ? await ImagePicker.launchCameraAsync({ quality: 1 })
+        : await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ["images"],
+            quality: 1,
+          });
+
+      const asset = picked.assets?.[0];
+      if (picked.canceled || !asset) return;
+
+      setSource(asset.uri);
+      setResult(null);
+      setPhase("ready");
+    } catch {
+      setNotice("Gagal membuka pemilih gambar.");
+    }
+  }
+
+  async function run() {
+    if (!source || phase === "working") return;
+    setNotice(null);
+    setPhase("working");
+    setStatus("Menyiapkan…");
+    try {
+      const out = await removeBackground(source, {
+        model,
+        onProgress: (text) => setStatus(text),
+      });
+      setResult(out);
+      setPhase("done");
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Proses gagal, coba lagi.");
+      setPhase("ready");
+    }
+  }
+
+  async function handleSave() {
+    if (!result) return;
+    try {
+      const msg = await saveToLibrary(result, "hapus-bg.png");
+      setNotice(msg);
+      void showInterstitial();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Gagal menyimpan.");
+    }
+  }
+
+  async function handleShare() {
+    if (!result) return;
+    try {
+      await shareImage(result, "hapus-bg.png");
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Gagal membagikan.");
+    }
+  }
+
+  function reset() {
+    setSource(null);
+    setResult(null);
+    setNotice(null);
+    setPhase("empty");
+    setPeekOriginal(false);
+  }
+
+  const busy = phase === "working";
+  const previewUri = peekOriginal ? source : (result ?? source);
+
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
+      <SafeAreaView
+        style={styles.safeArea}
+        edges={["bottom", "left", "right", "top"]}
+      >
+        <ThemedText style={styles.title}>GambarWak</ThemedText>
+        <ImageBackground
+          source={require("@/assets/images/background_remover.jpg")}
+          style={styles.header}
+          imageStyle={{
+            opacity: 0.4,
+            borderRadius: Spacing.three,
+          }}
+          contentFit="cover"
+        >
+          <ThemedText type="subtitle" style={styles.headerTitle}>
+            BG Remover
           </ThemedText>
-        </ThemedView>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+          <ThemedText style={styles.headerSubtitle}>
+            Hapus Background Gratis No Limit
+          </ThemedText>
+        </ImageBackground>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+        <View style={styles.stage}>
+          {previewUri ? (
+            <Pressable
+              style={styles.canvas}
+              onPressIn={() => result && setPeekOriginal(true)}
+              onPressOut={() => setPeekOriginal(false)}
+              disabled={!result}
+            >
+              <Checkerboard />
+              <Image
+                source={{ uri: previewUri }}
+                style={styles.image}
+                resizeMode="contain"
+              />
+              {result && !busy && (
+                <View style={styles.hint}>
+                  <ThemedText type="small">
+                    {peekOriginal ? "Asli" : "Tahan untuk lihat asli"}
+                  </ThemedText>
+                </View>
+              )}
+              {busy && (
+                <View style={styles.overlay}>
+                  <ActivityIndicator />
+                  <ThemedText type="small">{status}</ThemedText>
+                </View>
+              )}
+            </Pressable>
+          ) : (
+            <Pressable style={styles.empty} onPress={() => pick(false)}>
+              <ThemedText type="default">Belum ada gambar</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Ketuk untuk memilih gambar
+              </ThemedText>
+            </Pressable>
+          )}
+        </View>
+
+        {notice && (
+          <ThemedView type="backgroundElement" style={styles.notice}>
+            <ThemedText type="small">{notice}</ThemedText>
+          </ThemedView>
+        )}
+
+        {(phase === "ready" || phase === "working") && (
+          <OptionRow
+            label="Model"
+            options={MODEL_OPTIONS}
+            value={model}
+            onChange={setModel}
+            disabled={busy}
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        )}
 
-        {Platform.OS === 'web' && <WebBadge />}
+        <View style={styles.actions}>
+          {phase === "empty" && (
+            <>
+              <ActionButton
+                label="Pilih Gambar"
+                onPress={() => pick(false)}
+                primary
+              />
+              {Platform.OS !== "web" && (
+                <ActionButton label="Ambil Foto" onPress={() => pick(true)} />
+              )}
+            </>
+          )}
+
+          {(phase === "ready" || busy) && (
+            <>
+              <ActionButton
+                label={busy ? "Memproses…" : "Hapus Background"}
+                onPress={run}
+                primary
+                disabled={busy}
+              />
+              <ActionButton
+                label="Ganti Gambar"
+                onPress={reset}
+                disabled={busy}
+              />
+            </>
+          )}
+
+          {phase === "done" && (
+            <>
+              <ActionButton label="Simpan PNG" onPress={handleSave} primary />
+              <ActionButton label="Bagikan" onPress={handleShare} />
+              <ActionButton label="Reset" onPress={reset} />
+            </>
+          )}
+        </View>
+
+        <AdBanner placement="bannerRemoveBg" />
       </SafeAreaView>
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
+  container: { flex: 1, alignItems: "center" },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
+    width: "100%",
     maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.three,
+    paddingBottom: BottomTabInset + Spacing.three,
+    gap: Spacing.three,
   },
   title: {
-    textAlign: 'center',
+    fontSize: 25,
+    fontWeight: "bold",
   },
-  code: {
-    textTransform: 'uppercase',
+  header: {
+    height: 160,
+    padding: Spacing.four,
+    gap: Spacing.two,
+    justifyContent: "flex-end",
+    borderRadius: Spacing.three,
+    overflow: "hidden",
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+
+  headerTitle: {
+    color: "#FFFFFF",
+    fontSize: 28,
+    fontWeight: "700",
   },
+
+  headerSubtitle: {
+    color: "rgba(255,255,255,0.85)",
+    fontSize: 14,
+  },
+  stage: { flex: 1, minHeight: 220 },
+  canvas: {
+    flex: 1,
+    borderRadius: Spacing.two,
+    borderWidth: 1,
+    borderColor: "rgba(127,127,127,0.3)",
+    overflow: "hidden",
+    justifyContent: "center",
+  },
+  checker: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  checkerCell: { width: `${100 / 12}%`, height: `${100 / 8}%` },
+  image: { width: "100%", height: "100%" },
+  hint: {
+    position: "absolute",
+    bottom: Spacing.two,
+    alignSelf: "center",
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+    borderRadius: Spacing.one,
+    backgroundColor: "rgba(127,127,127,0.35)",
+  },
+  overlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.two,
+    backgroundColor: "rgba(127,127,127,0.3)",
+  },
+  empty: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.one,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "rgba(127,127,127,0.45)",
+    borderRadius: Spacing.two,
+    padding: Spacing.four,
+  },
+  notice: {
+    padding: Spacing.two,
+    borderRadius: Spacing.two,
+  },
+  actions: { gap: Spacing.two },
 });

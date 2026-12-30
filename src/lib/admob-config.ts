@@ -12,7 +12,7 @@ import { Platform } from "react-native";
  * penggunaan Test Ads pada build release.
  */
 
-export const FORCE_TEST_ADS = true;
+export const FORCE_TEST_ADS = false;
 
 // ==================================
 // GOOGLE TEST AD UNITS

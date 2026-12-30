@@ -5,6 +5,7 @@ import {
   Image,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -14,7 +15,7 @@ import { AdBanner } from "@/components/ad-banner";
 import { ActionButton, OptionRow } from "@/components/simple-controls";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { BottomTabInset, MaxContentWidth, Spacing } from "@/constants/theme";
+import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { showInterstitial } from "@/lib/admob";
 import {
   removeBackground,
@@ -63,24 +64,30 @@ export default function RemoveBgScreen() {
 
   async function pick(fromCamera: boolean) {
     setNotice(null);
+
     try {
       if (fromCamera) {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!perm.granted) return setNotice("Izin kamera dibutuhkan.");
-      } else if (Platform.OS !== "web") {
-        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!perm.granted) return setNotice("Izin galeri dibutuhkan.");
+
+        if (!perm.granted) {
+          setNotice("Izin kamera dibutuhkan.");
+          return;
+        }
       }
 
       const picked = fromCamera
-        ? await ImagePicker.launchCameraAsync({ quality: 1 })
+        ? await ImagePicker.launchCameraAsync({
+            quality: 1,
+          })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ["images"],
+            allowsEditing: false,
             quality: 1,
           });
 
-      const asset = picked.assets?.[0];
-      if (picked.canceled || !asset) return;
+      if (picked.canceled || !picked.assets?.[0]) return;
+
+      const asset = picked.assets[0];
 
       setSource(asset.uri);
       setResult(null);
@@ -145,118 +152,124 @@ export default function RemoveBgScreen() {
         style={styles.safeArea}
         edges={["bottom", "left", "right", "top"]}
       >
-        <ThemedText style={styles.title}>GambarWak</ThemedText>
-        <ImageBackground
-          source={require("@/assets/images/background_remover.jpg")}
-          style={styles.header}
-          imageStyle={{
-            opacity: 0.4,
-            borderRadius: Spacing.three,
-          }}
-          contentFit="cover"
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <ThemedText type="subtitle" style={styles.headerTitle}>
-            BG Remover
-          </ThemedText>
+          <ThemedText style={styles.title}>GambarWak</ThemedText>
+          <ImageBackground
+            source={require("@/assets/images/background_remover.jpg")}
+            style={styles.header}
+            imageStyle={{
+              opacity: 0.4,
+              borderRadius: Spacing.three,
+            }}
+            contentFit="cover"
+          >
+            <ThemedText type="subtitle" style={styles.headerTitle}>
+              BG Remover
+            </ThemedText>
 
-          <ThemedText style={styles.headerSubtitle}>
-            Hapus Background Gratis No Limit
-          </ThemedText>
-        </ImageBackground>
+            <ThemedText style={styles.headerSubtitle}>
+              Hapus Background Gratis No Limit
+            </ThemedText>
+          </ImageBackground>
 
-        <View style={styles.stage}>
-          {previewUri ? (
-            <Pressable
-              style={styles.canvas}
-              onPressIn={() => result && setPeekOriginal(true)}
-              onPressOut={() => setPeekOriginal(false)}
-              disabled={!result}
-            >
-              <Checkerboard />
-              <Image
-                source={{ uri: previewUri }}
-                style={styles.image}
-                resizeMode="contain"
-              />
-              {result && !busy && (
-                <View style={styles.hint}>
-                  <ThemedText type="small">
-                    {peekOriginal ? "Asli" : "Tahan untuk lihat asli"}
-                  </ThemedText>
-                </View>
-              )}
-              {busy && (
-                <View style={styles.overlay}>
-                  <ActivityIndicator />
-                  <ThemedText type="small">{status}</ThemedText>
-                </View>
-              )}
-            </Pressable>
-          ) : (
-            <Pressable style={styles.empty} onPress={() => pick(false)}>
-              <ThemedText type="default">Belum ada gambar</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Ketuk untuk memilih gambar
-              </ThemedText>
-            </Pressable>
-          )}
-        </View>
+          <View style={styles.stage}>
+            {previewUri ? (
+              <Pressable
+                style={styles.canvas}
+                onPressIn={() => result && setPeekOriginal(true)}
+                onPressOut={() => setPeekOriginal(false)}
+                disabled={!result}
+              >
+                <Checkerboard />
+                <Image
+                  source={{ uri: previewUri }}
+                  style={styles.image}
+                  resizeMode="contain"
+                />
+                {result && !busy && (
+                  <View style={styles.hint}>
+                    <ThemedText type="small">
+                      {peekOriginal ? "Asli" : "Tahan untuk lihat asli"}
+                    </ThemedText>
+                  </View>
+                )}
+                {busy && (
+                  <View style={styles.overlay}>
+                    <ActivityIndicator />
+                    <ThemedText type="small">{status}</ThemedText>
+                  </View>
+                )}
+              </Pressable>
+            ) : (
+              <Pressable style={styles.empty} onPress={() => pick(false)}>
+                <ThemedText type="default">Belum ada gambar</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Ketuk untuk memilih gambar
+                </ThemedText>
+              </Pressable>
+            )}
+          </View>
 
-        {notice && (
-          <ThemedView type="backgroundElement" style={styles.notice}>
-            <ThemedText type="small">{notice}</ThemedText>
-          </ThemedView>
-        )}
-
-        {(phase === "ready" || phase === "working") && (
-          <OptionRow
-            label="Model"
-            options={MODEL_OPTIONS}
-            value={model}
-            onChange={setModel}
-            disabled={busy}
-          />
-        )}
-
-        <View style={styles.actions}>
-          {phase === "empty" && (
-            <>
-              <ActionButton
-                label="Pilih Gambar"
-                onPress={() => pick(false)}
-                primary
-              />
-              {Platform.OS !== "web" && (
-                <ActionButton label="Ambil Foto" onPress={() => pick(true)} />
-              )}
-            </>
+          {notice && (
+            <ThemedView type="backgroundElement" style={styles.notice}>
+              <ThemedText type="small">{notice}</ThemedText>
+            </ThemedView>
           )}
 
-          {(phase === "ready" || busy) && (
-            <>
-              <ActionButton
-                label={busy ? "Memproses…" : "Hapus Background"}
-                onPress={run}
-                primary
-                disabled={busy}
-              />
-              <ActionButton
-                label="Ganti Gambar"
-                onPress={reset}
-                disabled={busy}
-              />
-            </>
+          {(phase === "ready" || phase === "working") && (
+            <OptionRow
+              label="Model"
+              options={MODEL_OPTIONS}
+              value={model}
+              onChange={setModel}
+              disabled={busy}
+            />
           )}
 
-          {phase === "done" && (
-            <>
-              <ActionButton label="Simpan PNG" onPress={handleSave} primary />
-              <ActionButton label="Bagikan" onPress={handleShare} />
-              <ActionButton label="Reset" onPress={reset} />
-            </>
-          )}
-        </View>
+          <View style={styles.actions}>
+            {phase === "empty" && (
+              <>
+                <ActionButton
+                  label="Pilih Gambar"
+                  onPress={() => pick(false)}
+                  primary
+                />
+                {Platform.OS !== "web" && (
+                  <ActionButton label="Ambil Foto" onPress={() => pick(true)} />
+                )}
+              </>
+            )}
 
+            {(phase === "ready" || busy) && (
+              <>
+                <ActionButton
+                  label={busy ? "Memproses…" : "Hapus Background"}
+                  onPress={run}
+                  primary
+                  disabled={busy}
+                />
+                <ActionButton
+                  label="Ganti Gambar"
+                  onPress={reset}
+                  disabled={busy}
+                />
+              </>
+            )}
+
+            {phase === "done" && (
+              <>
+                <ActionButton label="Simpan PNG" onPress={handleSave} primary />
+                <ActionButton label="Bagikan" onPress={handleShare} />
+                <ActionButton label="Reset" onPress={reset} />
+              </>
+            )}
+          </View>
+        </ScrollView>
         <AdBanner placement="bannerRemoveBg" />
       </SafeAreaView>
     </ThemedView>
@@ -271,7 +284,11 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
+    gap: Spacing.three,
+  },
+  scroll: { flex: 1 },
+  scrollContent: {
+    flexGrow: 1,
     gap: Spacing.three,
   },
   title: {
@@ -288,13 +305,11 @@ const styles = StyleSheet.create({
   },
 
   headerTitle: {
-    color: "#FFFFFF",
     fontSize: 28,
     fontWeight: "700",
   },
 
   headerSubtitle: {
-    color: "rgba(255,255,255,0.85)",
     fontSize: 14,
   },
   stage: { flex: 1, minHeight: 220 },

@@ -21,7 +21,7 @@ import {
 } from "@/components/simple-controls";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { BottomTabInset, MaxContentWidth, Spacing } from "@/constants/theme";
+import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { showInterstitial } from "@/lib/admob";
 import { DEFAULT_PHOTO_EDIT } from "@/lib/image-ops";
 import { saveToLibrary, shareImage } from "@/lib/media";
@@ -50,24 +50,30 @@ export default function PhotoEditorScreen() {
 
   async function pick(fromCamera: boolean) {
     setNotice(null);
+
     try {
       if (fromCamera) {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!perm.granted) return setNotice("Izin kamera dibutuhkan.");
-      } else if (Platform.OS !== "web") {
-        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!perm.granted) return setNotice("Izin galeri dibutuhkan.");
+
+        if (!perm.granted) {
+          setNotice("Izin kamera dibutuhkan.");
+          return;
+        }
       }
 
       const picked = fromCamera
-        ? await ImagePicker.launchCameraAsync({ quality: 1 })
+        ? await ImagePicker.launchCameraAsync({
+            quality: 1,
+          })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ["images"],
+            allowsEditing: false,
             quality: 1,
           });
 
-      const asset = picked.assets?.[0];
-      if (picked.canceled || !asset) return;
+      if (picked.canceled || !picked.assets?.[0]) return;
+
+      const asset = picked.assets[0];
 
       setSource(asset.uri);
       setResult(null);
@@ -371,9 +377,8 @@ export default function PhotoEditorScreen() {
               </>
             )}
           </View>
-
-          <AdBanner placement="bannerEditor" />
         </ScrollView>
+        <AdBanner placement="bannerEditor" />
       </SafeAreaView>
     </ThemedView>
   );
@@ -385,6 +390,9 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     maxWidth: MaxContentWidth,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.three,
+    gap: Spacing.three,
   },
   title: {
     fontSize: 25,
@@ -393,9 +401,6 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.five,
     gap: Spacing.three,
   },
   header: {
@@ -407,12 +412,10 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   headerTitle: {
-    color: "#FFFFFF",
     fontSize: 28,
     fontWeight: "700",
   },
   headerSubtitle: {
-    color: "rgba(255,255,255,0.85)",
     fontSize: 14,
   },
   stage: { height: 340 },

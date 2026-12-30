@@ -1,9 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from "react-native";
 
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Spacing } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
 
-import { ThemedText } from './themed-text';
+import { ThemedText } from "./themed-text";
 
 export function ActionButton({
   label,
@@ -25,14 +25,22 @@ export function ActionButton({
       style={({ pressed }) => [
         styles.button,
         primary
-          ? { backgroundColor: theme.text }
-          : { backgroundColor: theme.backgroundElement, borderWidth: 1, borderColor: theme.backgroundSelected },
+          ? {
+              backgroundColor: "#FF5722",
+            }
+          : {
+              backgroundColor: theme.backgroundElement,
+              borderWidth: 1,
+              borderColor: theme.backgroundSelected,
+            },
         pressed && !disabled && styles.pressed,
         disabled && styles.disabled,
-      ]}>
+      ]}
+    >
       <ThemedText
         type="smallBold"
-        style={primary ? { color: theme.background } : { color: theme.text }}>
+        style={primary ? { color: "white" } : { color: theme.text }}
+      >
         {label}
       </ThemedText>
     </Pressable>
@@ -71,11 +79,16 @@ export function OptionRow<T extends string | number>({
                 styles.optionItem,
                 {
                   borderColor: active ? theme.text : theme.backgroundSelected,
-                  backgroundColor: active ? theme.backgroundSelected : 'transparent',
+                  backgroundColor: active
+                    ? theme.backgroundSelected
+                    : "transparent",
                 },
                 disabled && styles.disabled,
-              ]}>
-              <ThemedText type={active ? 'smallBold' : 'small'}>{opt.label}</ThemedText>
+              ]}
+            >
+              <ThemedText type={active ? "smallBold" : "small"}>
+                {opt.label}
+              </ThemedText>
             </Pressable>
           );
         })}
@@ -105,7 +118,11 @@ export function StepperRow({
 
   return (
     <View style={styles.stepperRow}>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.stepperLabel}>
+      <ThemedText
+        type="small"
+        themeColor="textSecondary"
+        style={styles.stepperLabel}
+      >
         {label}
       </ThemedText>
       <View style={styles.stepperControls}>
@@ -116,7 +133,8 @@ export function StepperRow({
             styles.stepperBtn,
             { borderColor: theme.backgroundSelected },
             (disabled || value <= min) && styles.disabled,
-          ]}>
+          ]}
+        >
           <ThemedText type="smallBold">−</ThemedText>
         </Pressable>
         <ThemedText type="smallBold" style={styles.stepperValue}>
@@ -129,7 +147,8 @@ export function StepperRow({
             styles.stepperBtn,
             { borderColor: theme.backgroundSelected },
             (disabled || value >= max) && styles.disabled,
-          ]}>
+          ]}
+        >
           <ThemedText type="smallBold">+</ThemedText>
         </Pressable>
       </View>
@@ -142,35 +161,39 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.four,
     borderRadius: Spacing.two,
-    alignItems: 'center',
+    alignItems: "center",
   },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.45 },
   optionBlock: { gap: Spacing.one },
-  optionRow: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
+  optionRow: { flexDirection: "row", gap: Spacing.two, flexWrap: "wrap" },
   optionItem: {
     flexGrow: 1,
-    alignItems: 'center',
+    alignItems: "center",
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.two,
     borderRadius: Spacing.two,
     borderWidth: 1,
   },
   stepperRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: Spacing.two,
   },
   stepperLabel: { flex: 1 },
-  stepperControls: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  stepperControls: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+  },
   stepperBtn: {
     width: 36,
     height: 32,
     borderRadius: Spacing.two,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
-  stepperValue: { minWidth: 40, textAlign: 'center' },
+  stepperValue: { minWidth: 40, textAlign: "center" },
 });

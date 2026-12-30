@@ -16,7 +16,7 @@ import { AdBanner } from "@/components/ad-banner";
 import { ActionButton, OptionRow } from "@/components/simple-controls";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { BottomTabInset, MaxContentWidth, Spacing } from "@/constants/theme";
+import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { showInterstitial } from "@/lib/admob";
 import { compressImage } from "@/lib/compress";
 import { formatBytes, formatExtension } from "@/lib/image-ops";
@@ -71,16 +71,16 @@ export default function CompressScreen() {
     try {
       if (fromCamera) {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!perm.granted) return setNotice("Izin kamera dibutuhkan.");
-      } else if (Platform.OS !== "web") {
-        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!perm.granted) return setNotice("Izin galeri dibutuhkan.");
+        if (!perm.granted) {
+          return setNotice("Izin kamera dibutuhkan.");
+        }
       }
 
       const picked = fromCamera
         ? await ImagePicker.launchCameraAsync({ quality: 1 })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ["images"],
+            allowsEditing: false,
             quality: 1,
           });
 
@@ -365,9 +365,8 @@ export default function CompressScreen() {
               </>
             )}
           </View>
-
-          <AdBanner placement="bannerCompress" />
         </ScrollView>
+        <AdBanner placement="bannerCompress" />
       </SafeAreaView>
     </ThemedView>
   );
@@ -379,6 +378,9 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     maxWidth: MaxContentWidth,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.three,
+    gap: Spacing.three,
   },
   title: {
     fontSize: 25,
@@ -387,9 +389,6 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.five,
     gap: Spacing.three,
   },
   header: {
@@ -401,12 +400,10 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   headerTitle: {
-    color: "#FFFFFF",
     fontSize: 28,
     fontWeight: "700",
   },
   headerSubtitle: {
-    color: "rgba(255,255,255,0.85)",
     fontSize: 14,
   },
   stage: { height: 280 },

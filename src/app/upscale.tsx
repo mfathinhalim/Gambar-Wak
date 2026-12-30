@@ -5,6 +5,7 @@ import {
   Image,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -14,7 +15,7 @@ import { AdBanner } from "@/components/ad-banner";
 import { ActionButton, OptionRow } from "@/components/simple-controls";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { BottomTabInset, MaxContentWidth, Spacing } from "@/constants/theme";
+import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { showInterstitial } from "@/lib/admob";
 import { getImageDimensions, saveToLibrary, shareImage } from "@/lib/media";
 import type { ImageDimensions, UpscaleMode, UpscaleScale } from "@/lib/types";
@@ -55,24 +56,30 @@ export default function UpscaleScreen() {
 
   async function pick(fromCamera: boolean) {
     setNotice(null);
+
     try {
       if (fromCamera) {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!perm.granted) return setNotice("Izin kamera dibutuhkan.");
-      } else if (Platform.OS !== "web") {
-        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!perm.granted) return setNotice("Izin galeri dibutuhkan.");
+
+        if (!perm.granted) {
+          setNotice("Izin kamera dibutuhkan.");
+          return;
+        }
       }
 
       const picked = fromCamera
-        ? await ImagePicker.launchCameraAsync({ quality: 1 })
+        ? await ImagePicker.launchCameraAsync({
+            quality: 1,
+          })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ["images"],
+            allowsEditing: false,
             quality: 1,
           });
 
-      const asset = picked.assets?.[0];
-      if (picked.canceled || !asset) return;
+      if (picked.canceled || !picked.assets?.[0]) return;
+
+      const asset = picked.assets[0];
 
       setSource(asset.uri);
       setResult(null);
@@ -80,7 +87,10 @@ export default function UpscaleScreen() {
       setPhase("ready");
 
       if (asset.width && asset.height) {
-        setSourceSize({ width: asset.width, height: asset.height });
+        setSourceSize({
+          width: asset.width,
+          height: asset.height,
+        });
       } else {
         try {
           setSourceSize(await getImageDimensions(asset.uri));
@@ -173,155 +183,161 @@ export default function UpscaleScreen() {
         style={styles.safeArea}
         edges={["bottom", "left", "right", "top"]}
       >
-        <ThemedText style={styles.title}>GambarWak</ThemedText>
-        <ImageBackground
-          source={require("@/assets/images/image_upscaler.jpg")}
-          style={styles.header}
-          imageStyle={{
-            opacity: 0.4,
-            borderRadius: Spacing.three,
-          }}
-          contentFit="cover"
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <ThemedText type="subtitle" style={styles.headerTitle}>
-            Image Upscale
-          </ThemedText>
-
-          <ThemedText style={styles.headerSubtitle}>
-            Perbagus Kualitas Gambar Gratis
-          </ThemedText>
-        </ImageBackground>
-
-        <View style={styles.stage}>
-          {previewUri ? (
-            <Pressable
-              style={styles.canvas}
-              onPressIn={() => result && setPeekOriginal(true)}
-              onPressOut={() => setPeekOriginal(false)}
-              disabled={!result}
-            >
-              <Image
-                source={{ uri: previewUri }}
-                style={styles.image}
-                resizeMode="contain"
-              />
-              {result && !busy && (
-                <View style={styles.hint}>
-                  <ThemedText type="small">
-                    {peekOriginal ? "Asli" : "Tahan untuk lihat asli"}
-                  </ThemedText>
-                </View>
-              )}
-              {busy && (
-                <View style={styles.overlay}>
-                  <ActivityIndicator />
-                  <ThemedText type="small">{status}</ThemedText>
-                </View>
-              )}
-            </Pressable>
-          ) : (
-            <Pressable style={styles.empty} onPress={() => pick(false)}>
-              <ThemedText type="default">Belum ada gambar</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Ketuk untuk memilih gambar
-              </ThemedText>
-            </Pressable>
-          )}
-        </View>
-
-        {(targetLabel || (sourceSize && resultSize)) && (
-          <ThemedText
-            type="small"
-            themeColor="textSecondary"
-            style={styles.meta}
+          <ThemedText style={styles.title}>GambarWak</ThemedText>
+          <ImageBackground
+            source={require("@/assets/images/image_upscaler.jpg")}
+            style={styles.header}
+            imageStyle={{
+              opacity: 0.4,
+              borderRadius: Spacing.three,
+            }}
+            contentFit="cover"
           >
-            {resultSize && sourceSize
-              ? `${sourceSize.width}×${sourceSize.height} → ${resultSize.width}×${resultSize.height}`
-              : targetLabel}
-          </ThemedText>
-        )}
+            <ThemedText type="subtitle" style={styles.headerTitle}>
+              Image Upscale
+            </ThemedText>
 
-        {notice && (
-          <ThemedView type="backgroundElement" style={styles.notice}>
-            <ThemedText type="small">{notice}</ThemedText>
-          </ThemedView>
-        )}
+            <ThemedText style={styles.headerSubtitle}>
+              Perbagus Kualitas Gambar Gratis
+            </ThemedText>
+          </ImageBackground>
 
-        {(phase === "ready" || busy) && (
-          <View style={styles.options}>
-            <OptionRow
-              label="Skala"
-              options={SCALE_OPTIONS}
-              value={scale}
-              onChange={setScale}
-              disabled={busy}
-            />
-            <OptionRow
-              label="Metode"
-              options={MODE_OPTIONS}
-              value={mode}
-              onChange={setMode}
-              disabled={busy}
-            />
-            {mode === "lanczos" && (
-              <OptionRow
-                label="Ketajaman"
-                options={SHARPEN_OPTIONS}
-                value={sharpen}
-                onChange={setSharpen}
-                disabled={busy}
-              />
+          <View style={styles.stage}>
+            {previewUri ? (
+              <Pressable
+                style={styles.canvas}
+                onPressIn={() => result && setPeekOriginal(true)}
+                onPressOut={() => setPeekOriginal(false)}
+                disabled={!result}
+              >
+                <Image
+                  source={{ uri: previewUri }}
+                  style={styles.image}
+                  resizeMode="contain"
+                />
+                {result && !busy && (
+                  <View style={styles.hint}>
+                    <ThemedText type="small">
+                      {peekOriginal ? "Asli" : "Tahan untuk lihat asli"}
+                    </ThemedText>
+                  </View>
+                )}
+                {busy && (
+                  <View style={styles.overlay}>
+                    <ActivityIndicator />
+                    <ThemedText type="small">{status}</ThemedText>
+                  </View>
+                )}
+              </Pressable>
+            ) : (
+              <Pressable style={styles.empty} onPress={() => pick(false)}>
+                <ThemedText type="default">Belum ada gambar</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Ketuk untuk memilih gambar
+                </ThemedText>
+              </Pressable>
             )}
           </View>
-        )}
 
-        <View style={styles.actions}>
-          {phase === "empty" && (
-            <>
-              <ActionButton
-                label="Pilih Gambar"
-                onPress={() => pick(false)}
-                primary
-              />
-              {Platform.OS !== "web" && (
-                <ActionButton label="Ambil Foto" onPress={() => pick(true)} />
-              )}
-            </>
+          {(targetLabel || (sourceSize && resultSize)) && (
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              style={styles.meta}
+            >
+              {resultSize && sourceSize
+                ? `${sourceSize.width}×${sourceSize.height} → ${resultSize.width}×${resultSize.height}`
+                : targetLabel}
+            </ThemedText>
+          )}
+
+          {notice && (
+            <ThemedView type="backgroundElement" style={styles.notice}>
+              <ThemedText type="small">{notice}</ThemedText>
+            </ThemedView>
           )}
 
           {(phase === "ready" || busy) && (
-            <>
-              <ActionButton
-                label={busy ? "Memproses…" : `Upscale ${scale}x`}
-                onPress={run}
-                primary
+            <View style={styles.options}>
+              <OptionRow
+                label="Skala"
+                options={SCALE_OPTIONS}
+                value={scale}
+                onChange={setScale}
                 disabled={busy}
               />
-              <ActionButton
-                label="Ganti Gambar"
-                onPress={reset}
+              <OptionRow
+                label="Metode"
+                options={MODE_OPTIONS}
+                value={mode}
+                onChange={setMode}
                 disabled={busy}
               />
-            </>
+              {mode === "lanczos" && (
+                <OptionRow
+                  label="Ketajaman"
+                  options={SHARPEN_OPTIONS}
+                  value={sharpen}
+                  onChange={setSharpen}
+                  disabled={busy}
+                />
+              )}
+            </View>
           )}
 
-          {phase === "done" && (
-            <>
-              <ActionButton label="Simpan PNG" onPress={handleSave} primary />
-              <ActionButton label="Bagikan" onPress={handleShare} />
-              <ActionButton
-                label="Upscale Ulang"
-                onPress={() => {
-                  setResult(null);
-                  setResultSize(null);
-                  setPhase("ready");
-                }}
-              />
-              <ActionButton label="Reset" onPress={reset} />
-            </>
-          )}
-        </View>
+          <View style={styles.actions}>
+            {phase === "empty" && (
+              <>
+                <ActionButton
+                  label="Pilih Gambar"
+                  onPress={() => pick(false)}
+                  primary
+                />
+                {Platform.OS !== "web" && (
+                  <ActionButton label="Ambil Foto" onPress={() => pick(true)} />
+                )}
+              </>
+            )}
 
+            {(phase === "ready" || busy) && (
+              <>
+                <ActionButton
+                  label={busy ? "Memproses…" : `Upscale ${scale}x`}
+                  onPress={run}
+                  primary
+                  disabled={busy}
+                />
+                <ActionButton
+                  label="Ganti Gambar"
+                  onPress={reset}
+                  disabled={busy}
+                />
+              </>
+            )}
+
+            {phase === "done" && (
+              <>
+                <ActionButton label="Simpan PNG" onPress={handleSave} primary />
+                <ActionButton label="Bagikan" onPress={handleShare} />
+                <ActionButton
+                  label="Upscale Ulang"
+                  onPress={() => {
+                    setResult(null);
+                    setResultSize(null);
+                    setPhase("ready");
+                  }}
+                />
+                <ActionButton label="Reset" onPress={reset} />
+              </>
+            )}
+          </View>
+        </ScrollView>
         <AdBanner placement="bannerUpscale" />
       </SafeAreaView>
     </ThemedView>
@@ -336,7 +352,6 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
     gap: Spacing.three,
   },
   title: {
@@ -353,13 +368,11 @@ const styles = StyleSheet.create({
   },
 
   headerTitle: {
-    color: "#FFFFFF",
     fontSize: 28,
     fontWeight: "700",
   },
 
   headerSubtitle: {
-    color: "rgba(255,255,255,0.85)",
     fontSize: 14,
   },
   stage: { flex: 1, minHeight: 220 },
@@ -391,6 +404,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: Spacing.two,
     backgroundColor: "rgba(127,127,127,0.3)",
+  },
+  scroll: { flex: 1 },
+  scrollContent: {
+    flexGrow: 1,
+    gap: Spacing.three,
   },
   empty: {
     flex: 1,

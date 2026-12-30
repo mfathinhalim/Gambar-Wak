@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform } from "react-native";
 
 /**
  * Pusat konfigurasi In-App Purchase (expo-iap).
@@ -9,12 +9,12 @@ import { Platform } from 'react-native';
  * 3. Build ulang dev/production build (expo-iap tidak jalan di Expo Go).
  */
 export const REMOVE_ADS_SKU = {
-  android: 'remove_ads_lifetime',
-  ios: 'remove_ads_lifetime',
+  android: "no_ads_lifetime",
+  ios: "no_ads_lifetime",
 } as const;
 
-export const ADS_REMOVED_STORAGE_KEY = '@lowdominos/ads_removed_v1';
+export const ADS_REMOVED_STORAGE_KEY = "@lowdominos/ads_removed_v1";
 
 export function getRemoveAdsSku(): string {
-  return Platform.OS === 'ios' ? REMOVE_ADS_SKU.ios : REMOVE_ADS_SKU.android;
+  return Platform.OS === "ios" ? REMOVE_ADS_SKU.ios : REMOVE_ADS_SKU.android;
 }
